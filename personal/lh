@@ -10,10 +10,23 @@
 # auto-updater would replace this build with the official release.
 
 set -euo pipefail
+
+# When an agent opens the app, `open` hands over the agent's environment.
+# T3 Code later kills every process that still carries its session marker
+# (T3CODE_CLAUDE_CLI), which took the window down two minutes after the
+# agent finished. Start over without the agent's variables; unset alone is
+# not enough, because ps keeps showing the environment a process began with.
+AGENT_VARS="$(compgen -e | grep -E '^(T3CODE_|CLAUDECODE$|CLAUDE_)' || true)"
+if [ -n "$AGENT_VARS" ]; then
+	unset $AGENT_VARS
+	exec "${BASH_SOURCE[0]}" "$@"
+fi
+
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 source "$HERE/env.sh"
 ROOT="$(dirname "$HERE")"
 
+stop_orphan_server "$ROOT"
 if lh_running; then
 	echo "LearnHarness is already running (port $LH_PORT)."
 	exit 0

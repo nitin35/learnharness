@@ -34,3 +34,23 @@ lh_running() {
 	fi
 	lsof -nP -iTCP:"$LH_PORT" -sTCP:LISTEN >/dev/null 2>&1
 }
+
+# Stop a server whose launcher was killed before it could clean up. It has
+# no window, yet lh_running would count it as the app and refuse to launch.
+# Only a server running from the given live worktree is touched.
+stop_orphan_server() {
+	local root pid
+	root="$(cd "$1" && pwd -P)"
+	if [ -f "$LH_PIDFILE" ] && kill -0 "$(cat "$LH_PIDFILE")" 2>/dev/null; then
+		return 0
+	fi
+	for pid in $(lsof -nP -tiTCP:"$LH_PORT" -sTCP:LISTEN 2>/dev/null || true); do
+		[ "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$root" ] || continue
+		echo "stopping a server left over from an earlier launch (pid $pid)"
+		kill "$pid" 2>/dev/null || true
+		for _ in $(seq 40); do
+			kill -0 "$pid" 2>/dev/null || break
+			sleep 0.25
+		done
+	done
+}

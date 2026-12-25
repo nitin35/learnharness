@@ -100,3 +100,9 @@ custom endpoints all work. Subscription credential files live beside
 `~/Library/Application Support/LearnHarness-dev`, which `npm run desktop:dev`
 in the dev checkout would also use, so don't run both at once.
 Logs: `~/LearnHarnessData/logs/{server,electron}.log`.
+
+Agents must open the app with `open "$HOME/Applications/LearnHarness Mine.app"`,
+never by running `lh` directly: T3 Code kills an agent's own child processes
+when its session ends. `lh` drops the agent's environment variables, which
+T3 Code also uses to find processes to kill, and stops a server left over
+from a launcher that was killed.
